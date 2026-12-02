@@ -23,6 +23,19 @@ webMineGame/
 └── vite.config.ts    # Vite 配置
 ```
 
+## 项目架构
+
+```mermaid
+flowchart TD
+  M[main.ts] --> A[App.vue：游戏状态与规则]
+  A --> D[DifficultySelector.vue：难度选择]
+  A --> C[GameControls.vue：计时与重置]
+  A --> B[GameBoard.vue：棋盘展示]
+  B --> CELL[Cell.vue：单元格容器]
+  A --> G[boardGenerator.ts：生成棋盘与计算邻雷数]
+  B -->|点击 / 右键事件| A
+```
+
 ## 核心文件分析
 
 ### 1. 入口文件 (`main.ts`)

@@ -3,7 +3,9 @@
     <button
       v-for="level in difficultyLevels"
       :key="level.value"
+      type="button"
       :class="{ active: difficulty === level.value }"
+      :aria-pressed="difficulty === level.value"
       @click="$emit('change', level.value)"
     >
       {{ level.label }}
@@ -30,23 +32,3 @@ const difficultyLevels = [
 ];
 </script>
 
-<style scoped>
-.difficulty-selector button {
-  padding: 8px 16px;
-  border-radius: 4px;
-  border: 1px solid #ccc;
-  background-color: #f0f0f0;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.difficulty-selector button:hover {
-  background-color: #e0e0e0;
-}
-
-.difficulty-selector button.active {
-  background-color: #646cff;
-  color: white;
-  border-color: #646cff;
-}
-</style>

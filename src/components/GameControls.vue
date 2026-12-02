@@ -1,18 +1,39 @@
 <template>
-  <div class="game-controls">
-    <div class="mine-counter">
-      {{ mineCount.toString().padStart(3, '0') }}
+  <div class="game-controls" role="group" aria-label="游戏计数与重开">
+    <div class="scoreboard-grid">
+      <div class="counter-display score-display">
+        <span class="counter-label">本局得分</span>
+        <div class="score-counter">
+          {{ score.toString().padStart(5, '0') }}
+        </div>
+        <span class="best-score">最高 {{ bestScore.toString().padStart(5, '0') }}</span>
+      </div>
+      <div class="counter-display">
+        <span class="counter-label">剩余地雷</span>
+        <div class="mine-counter" aria-live="polite">
+          {{ mineCount.toString().padStart(3, '0') }}
+        </div>
+      </div>
+      <div class="counter-display">
+        <span class="counter-label">用时</span>
+        <div class="timer">
+          {{ formatTime(timeTenths) }}
+        </div>
+        <span class="best-time">
+          最快 {{ bestTimeTenths === null ? '--.-' : formatTime(bestTimeTenths) }}
+        </span>
+      </div>
     </div>
     <button
       class="reset-button"
+      type="button"
       @click="$emit('reset')"
       :title="getResetButtonTitle()"
+      :aria-label="getResetButtonTitle()"
     >
-      {{ getResetButtonEmoji() }}
+      <span class="reset-icon" aria-hidden="true">{{ getResetButtonEmoji() }}</span>
+      <span class="reset-label">重新开始</span>
     </button>
-    <div class="timer">
-      {{ time.toString().padStart(3, '0') }}
-    </div>
   </div>
 </template>
 
@@ -22,9 +43,17 @@ import type { GameStatus } from '../types';
 
 const props = defineProps<{
   mineCount: number;
-  time: number;
+  timeTenths: number;
+  bestTimeTenths: number | null;
+  score: number;
+  bestScore: number;
   gameStatus: GameStatus;
 }>();
+
+const formatTime = (timeTenths: number): string => {
+  const seconds = Math.floor(timeTenths / 10).toString().padStart(3, '0');
+  return `${seconds}.${timeTenths % 10}`;
+};
 
 defineEmits<{
   'reset': [];
