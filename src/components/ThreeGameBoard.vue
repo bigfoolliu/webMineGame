@@ -35,6 +35,7 @@ import type { Cell as CellType, GameStatus } from '../types';
 const props = defineProps<{
   board: CellType[][];
   gameStatus: GameStatus;
+  triggeredMine: { row: number; col: number } | null;
 }>();
 
 const emit = defineEmits<{
@@ -45,16 +46,26 @@ const emit = defineEmits<{
 const canvasElement = ref<HTMLCanvasElement | null>(null);
 const webglReady = ref(false);
 const viewportWidth = ref(1024);
+const boardViewportSize = ref({ width: 0, height: 0 });
 const hoveredInstance = ref<number | null>(null);
 
 const rowCount = computed(() => props.board.length || 9);
 const columnCount = computed(() => props.board[0]?.length || 9);
 const cellPixelSize = computed(() => {
   const columns = columnCount.value;
-  if (viewportWidth.value <= 380) return columns <= 9 ? 32 : columns <= 16 ? 30 : 28;
-  if (viewportWidth.value <= 680) return columns <= 9 ? 36 : columns <= 16 ? 32 : 30;
-  if (viewportWidth.value < 900) return columns <= 9 ? 48 : columns <= 16 ? 40 : 34;
-  return columns <= 9 ? 58 : columns <= 16 ? 46 : 34;
+  let preferredSize: number;
+  if (viewportWidth.value <= 380) preferredSize = columns <= 9 ? 32 : columns <= 16 ? 30 : 28;
+  else if (viewportWidth.value <= 680) preferredSize = columns <= 9 ? 36 : columns <= 16 ? 32 : 30;
+  else if (viewportWidth.value < 900) preferredSize = columns <= 9 ? 48 : columns <= 16 ? 40 : 34;
+  else preferredSize = columns <= 9 ? 58 : columns <= 16 ? 46 : 34;
+
+  const { width, height } = boardViewportSize.value;
+  if (!width || !height) return preferredSize;
+  return Math.max(1, Math.min(
+    preferredSize,
+    Math.floor((width - 58) / columns),
+    Math.floor((height - 74) / rowCount.value)
+  ));
 });
 const canvasWidth = computed(() => columnCount.value * cellPixelSize.value + 58);
 const canvasHeight = computed(() => rowCount.value * cellPixelSize.value + 74);
@@ -105,12 +116,37 @@ let mineSpikeGeometry: THREE.ConeGeometry | null = null;
 let mineBandGeometry: THREE.TorusGeometry | null = null;
 let mineFuseGeometry: THREE.CylinderGeometry | null = null;
 let mineLedGeometry: THREE.SphereGeometry | null = null;
+let splashRingGeometry: THREE.TorusGeometry | null = null;
+let splashSparkGeometry: THREE.BoxGeometry | null = null;
+let splashMaterial: THREE.MeshBasicMaterial | null = null;
 let symbolMaterials = new Map<string, THREE.MeshStandardMaterial>();
 let numberGeometries = new Map<number, THREE.ExtrudeGeometry>();
+interface SinkingMine {
+  mine: THREE.Group;
+  splash: THREE.Group;
+  startX: number;
+  startZ: number;
+  endX: number;
+  endZ: number;
+  delay: number;
+  startedAt: number;
+}
+let sinkingMines: SinkingMine[] = [];
 let directionalLight: THREE.DirectionalLight | null = null;
 let animationFrame = 0;
 let reducedMotion = false;
 let resizeListener: (() => void) | null = null;
+let viewportObserver: ResizeObserver | null = null;
+
+const updateBoardViewportSize = () => {
+  const viewport = canvasElement.value?.closest('.board-viewport');
+  if (!(viewport instanceof HTMLElement)) return;
+  const styles = window.getComputedStyle(viewport);
+  boardViewportSize.value = {
+    width: viewport.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight) - 4,
+    height: viewport.clientHeight - parseFloat(styles.paddingTop) - parseFloat(styles.paddingBottom) - 4
+  };
+};
 let colorScratch = new THREE.Color();
 let transformScratch = new THREE.Object3D();
 let capScratch = new THREE.Object3D();
@@ -127,8 +163,11 @@ const getCellPosition = (index: number): [number, number] => {
   return [x, z];
 };
 
-const getCellColor = (cell: CellType): THREE.Color => {
-  if (cell.isMine && cell.revealed) return new THREE.Color('#ed657d');
+const getCellColor = (cell: CellType, row: number, col: number): THREE.Color => {
+  if (cell.isMine && cell.revealed) {
+    const isTriggered = props.triggeredMine?.row === row && props.triggeredMine?.col === col;
+    return new THREE.Color(props.gameStatus === 'gameover' && !isTriggered ? '#dce8df' : '#ed657d');
+  }
   if (cell.flagged) return new THREE.Color('#866b9d');
   if (cell.revealed) return new THREE.Color('#f0ead7');
   return new THREE.Color('#4b94aa');
@@ -288,6 +327,21 @@ const createFlag = (x: number, z: number) => {
   return group;
 };
 
+const createSplash = () => {
+  const splash = new THREE.Group();
+  const ring = new THREE.Mesh(splashRingGeometry!, splashMaterial!);
+  ring.rotation.x = Math.PI / 2;
+  ring.renderOrder = 4;
+  splash.add(ring);
+  for (let index = 0; index < 5; index++) {
+    const spark = new THREE.Mesh(splashSparkGeometry!, splashMaterial!);
+    spark.renderOrder = 4;
+    splash.add(spark);
+  }
+  splash.visible = false;
+  return splash;
+};
+
 const disposeDynamicBoard = () => {
   if (!boardRoot) return;
 
@@ -298,6 +352,7 @@ const disposeDynamicBoard = () => {
   tileMesh = null;
   capMesh = null;
   glintMesh = null;
+  sinkingMines = [];
   hoveredInstance.value = null;
 };
 
@@ -309,6 +364,17 @@ const addRail = (root: THREE.Group, width: number, depth: number, x: number, z: 
   rail.receiveShadow = false;
   root.add(rail);
   dynamicGeometries.push(geometry);
+};
+
+const getSeaExit = (x: number, z: number, width: number, depth: number): [number, number] => {
+  const exits: Array<{ distance: number; x: number; z: number }> = [
+    { distance: x + width / 2, x: -width / 2 - 0.95, z },
+    { distance: width / 2 - x, x: width / 2 + 0.95, z },
+    { distance: z + depth / 2, x, z: -depth / 2 - 0.95 },
+    { distance: depth / 2 - z, x, z: depth / 2 + 0.95 }
+  ];
+  exits.sort((a, b) => a.distance - b.distance);
+  return [exits[0].x, exits[0].z];
 };
 
 const updateTileInstance = (index: number, highlighted = false) => {
@@ -355,7 +421,7 @@ const updateTileInstance = (index: number, highlighted = false) => {
     glintMesh.instanceMatrix.needsUpdate = true;
   }
 
-  colorScratch.copy(getCellColor(cell));
+  colorScratch.copy(getCellColor(cell, row, col));
   if (isRaised) colorScratch.lerp(new THREE.Color('#b1fff0'), 0.28);
   tileMesh.setColorAt(index, colorScratch);
   tileMesh.instanceMatrix.needsUpdate = true;
@@ -481,7 +547,30 @@ const rebuildBoard = () => {
 
     if (cell.isMine && cell.revealed) {
       const [x, z] = getCellPosition(index);
-      root.add(createMine(x, z));
+      const mine = createMine(x, z);
+      root.add(mine);
+      const isTriggered = props.triggeredMine?.row === row && props.triggeredMine?.col === col;
+      if (props.gameStatus === 'gameover' && !isTriggered) {
+        if (reducedMotion) {
+          mine.visible = false;
+        } else {
+          const [endX, endZ] = getSeaExit(x, z, boardWidth, boardDepth);
+          const splash = createSplash();
+          splash.position.set(endX, -0.2, endZ);
+          root.add(splash);
+          const effectIndex = sinkingMines.length;
+          sinkingMines.push({
+            mine,
+            splash,
+            startX: x,
+            startZ: z,
+            endX,
+            endZ,
+            delay: (effectIndex % 12) * 75 + Math.floor(effectIndex / 12) * 25,
+            startedAt: window.performance.now()
+          });
+        }
+      }
     } else if (cell.flagged && !cell.revealed) {
       const [x, z] = getCellPosition(index);
       root.add(createFlag(x, z));
@@ -563,6 +652,45 @@ const handleContextMenu = (event: MouseEvent) => {
 const emitCellClick = (row: number, col: number) => emit('cell-click', row, col);
 const emitCellRightClick = (row: number, col: number) => emit('cell-right-click', row, col);
 
+const updateSinkingMines = (now: number) => {
+  sinkingMines = sinkingMines.filter((effect) => {
+    const elapsed = now - effect.startedAt - effect.delay;
+    if (elapsed < 0) return true;
+
+    if (elapsed < 1100) {
+      const progress = Math.min(1, elapsed / 1100);
+      const eased = progress * progress * (3 - 2 * progress);
+      effect.mine.position.x = THREE.MathUtils.lerp(effect.startX, effect.endX, eased);
+      effect.mine.position.z = THREE.MathUtils.lerp(effect.startZ, effect.endZ, eased);
+      effect.mine.position.y = Math.sin(progress * Math.PI) * 0.22 - eased * 0.55;
+      effect.mine.rotation.z = progress * 1.7;
+      return true;
+    }
+
+    effect.mine.visible = false;
+    const burst = (elapsed - 1100) / 650;
+    if (burst >= 1) {
+      effect.splash.visible = false;
+      return false;
+    }
+
+    effect.splash.visible = true;
+    const ring = effect.splash.children[0];
+    ring.scale.setScalar(0.45 + burst * 2.2);
+    for (let index = 1; index < effect.splash.children.length; index++) {
+      const angle = ((index - 1) * Math.PI * 2) / 5;
+      const spark = effect.splash.children[index];
+      spark.position.set(
+        Math.cos(angle) * (0.13 + burst * 0.55),
+        0.08 + Math.sin(burst * Math.PI) * 0.32,
+        Math.sin(angle) * (0.13 + burst * 0.55)
+      );
+      spark.scale.setScalar(Math.max(0.001, 1 - burst));
+    }
+    return true;
+  });
+};
+
 const startAnimation = () => {
   if (!renderer || !scene || !camera) return;
   const elapsed = new THREE.Clock();
@@ -574,6 +702,7 @@ const startAnimation = () => {
       const time = elapsed.getElapsedTime();
       boardRoot.rotation.y = Math.sin(time * 0.3) * 0.045;
       boardRoot.position.y = Math.sin(time * 0.8) * 0.045;
+      if (sinkingMines.length > 0) updateSinkingMines(window.performance.now());
     }
 
     renderer.render(scene, camera);
@@ -630,6 +759,15 @@ const initializeScene = () => {
     mineBandGeometry = new THREE.TorusGeometry(0.265, 0.018, 4, 16);
     mineFuseGeometry = new THREE.CylinderGeometry(0.075, 0.095, 0.09, 8);
     mineLedGeometry = new THREE.SphereGeometry(0.052, 8, 6);
+    splashRingGeometry = new THREE.TorusGeometry(0.16, 0.035, 4, 12);
+    splashSparkGeometry = new THREE.BoxGeometry(0.1, 0.1, 0.1);
+    splashMaterial = new THREE.MeshBasicMaterial({
+      color: '#ffd38d',
+      transparent: true,
+      opacity: 0.86,
+      depthTest: false,
+      depthWrite: false
+    });
     const topMaterial = new THREE.MeshStandardMaterial({
       color: '#ffffff',
       roughness: 0.55,
@@ -709,13 +847,21 @@ onMounted(() => {
   reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   resizeListener = () => {
     viewportWidth.value = window.innerWidth;
+    updateBoardViewportSize();
   };
   window.addEventListener('resize', resizeListener);
+  const viewport = canvasElement.value?.closest('.board-viewport');
+  if (viewport) {
+    viewportObserver = new ResizeObserver(updateBoardViewportSize);
+    viewportObserver.observe(viewport);
+    updateBoardViewportSize();
+  }
   initializeScene();
 });
 
 onBeforeUnmount(() => {
   if (resizeListener) window.removeEventListener('resize', resizeListener);
+  viewportObserver?.disconnect();
   if (animationFrame) window.cancelAnimationFrame(animationFrame);
   disposeDynamicBoard();
   tileGeometry?.dispose();
@@ -727,6 +873,9 @@ onBeforeUnmount(() => {
   mineBandGeometry?.dispose();
   mineFuseGeometry?.dispose();
   mineLedGeometry?.dispose();
+  splashRingGeometry?.dispose();
+  splashSparkGeometry?.dispose();
+  splashMaterial?.dispose();
   numberGeometries.forEach((geometry) => geometry.dispose());
   numberGeometries.clear();
   tileMaterials.forEach((material) => material.dispose());

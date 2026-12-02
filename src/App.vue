@@ -47,7 +47,7 @@
     <section class="board-section" aria-label="雷区">
       <div class="board-section-heading"><span>FIELD / 3D VIEW</span><span class="board-live">● LIVE SIGNAL</span></div>
       <div class="board-viewport">
-        <div class="ocean-fish-layer" aria-hidden="true">
+        <div class="ocean-fish-layer" :class="{ 'is-cheering': gameStatus === 'win' }" aria-hidden="true">
           <span
             v-for="fish in oceanFish"
             :key="fish.id"
@@ -60,6 +60,7 @@
               '--fish-delay': `${fish.delay}s`,
               '--fish-opacity': fish.opacity,
               '--fish-still-left': `${fish.stillLeft}%`,
+              '--fish-cheer-delay': `${(fish.id % 5) * -0.12}s`,
               '--fish-flip': fish.direction === 'left' ? -1 : 1
             }"
           ></span>
@@ -67,6 +68,7 @@
         <ThreeGameBoard
           :board="board"
           :gameStatus="gameStatus"
+          :triggeredMine="triggeredMine"
           @cell-click="handleCellClick"
           @cell-right-click="handleCellRightClick"
         />
@@ -114,6 +116,7 @@ const mineCount = ref(0);
 const elapsedTenths = ref(0);
 const currentScore = ref(0);
 const soundEnabled = ref(true);
+const triggeredMine = ref<{ row: number; col: number } | null>(null);
 let timerInterval: number | null = null;
 let timerStartedAt: number | null = null;
 
@@ -193,6 +196,7 @@ const initGame = () => {
   elapsedTenths.value = 0;
   currentScore.value = 0;
   gameStatus.value = 'ready';
+  triggeredMine.value = null;
   if (timerInterval !== null) {
     clearInterval(timerInterval);
     timerInterval = null;
@@ -345,6 +349,7 @@ const revealCell = (row: number, col: number) => {
 
   // 如果是地雷，游戏结束
   if (cell.isMine) {
+    triggeredMine.value = { row, col };
     gameStatus.value = 'gameover';
     stopTimer();
     stopBackgroundMusic();
@@ -384,7 +389,7 @@ const getNeighbors = (row: number, col: number) => {
 const revealAllMines = () => {
   for (const row of board.value) {
     for (const cell of row) {
-      if (cell.isMine) {
+      if (cell.isMine && !cell.flagged) {
         cell.revealed = true;
       }
     }
