@@ -22,13 +22,22 @@
           @contextmenu.prevent="handleCellRightClick(rowIndex, colIndex)"
         >
           <template v-if="cell.revealed">
-            <span v-if="cell.isMine">💣</span>
+            <svg v-if="cell.isMine" class="cell-icon mine-icon" viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+              <path d="M7 1h3v2H8v2H6V3h1zM4 5h8v2h2v6h-2v2H4v-2H2V7h2z" fill="#11182d" />
+              <path d="M5 7h6v5H5z" fill="#f6c866" />
+              <path d="M5 7h2v2H5zM10 10h1v2h-1z" fill="#fff4cd" />
+              <path d="M12 2h2v2h-2zM14 4h1v2h-1z" fill="#fff4cd" />
+            </svg>
             <span v-else-if="cell.nearbyMines > 0" :style="{ color: getNumberColor(cell.nearbyMines) }">
               {{ cell.nearbyMines }}
             </span>
           </template>
           <template v-else-if="cell.flagged">
-            <span>🚩</span>
+            <svg class="cell-icon flag-icon" viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">
+              <path d="M3 1h2v13H3zM1 14h8v2H1z" fill="#dce9f4" />
+              <path d="M5 2h8v2h-2v2H5z" fill="#ff7a75" />
+              <path d="M5 2h4v1H5z" fill="#ffd0ad" />
+            </svg>
           </template>
         </div>
       </template>
@@ -61,14 +70,14 @@ const handleCellRightClick = (row: number, col: number) => {
 
 const getNumberColor = (number: number): string => {
   const colors = {
-    1: '#0000ff',
-    2: '#008000',
-    3: '#ff0000',
-    4: '#000080',
-    5: '#800000',
-    6: '#008080',
-    7: '#000000',
-    8: '#808080'
+    1: '#205ac7',
+    2: '#1d7046',
+    3: '#c23848',
+    4: '#3d3f91',
+    5: '#873e36',
+    6: '#0d6b6e',
+    7: '#233148',
+    8: '#66717d'
   };
   return colors[number as keyof typeof colors] || '#000000';
 };

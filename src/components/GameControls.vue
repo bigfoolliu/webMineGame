@@ -4,9 +4,9 @@
       <div class="counter-display score-display">
         <span class="counter-label">本局得分</span>
         <div class="score-counter">
-          {{ score.toString().padStart(5, '0') }}
+          {{ formatScore(score) }}
         </div>
-        <span class="best-score">最高 {{ bestScore.toString().padStart(5, '0') }}</span>
+        <span class="best-score">最高 {{ formatScore(bestScore) }}</span>
       </div>
       <div class="counter-display">
         <span class="counter-label">剩余地雷</span>
@@ -31,7 +31,26 @@
       :title="getResetButtonTitle()"
       :aria-label="getResetButtonTitle()"
     >
-      <span class="reset-icon" aria-hidden="true">{{ getResetButtonEmoji() }}</span>
+      <span class="reset-icon" aria-hidden="true">
+        <svg
+          class="pixel-face"
+          :class="`face-${getResetButtonMood()}`"
+          viewBox="0 0 24 24"
+          shape-rendering="crispEdges"
+        >
+          <path class="face-outline" d="M5 1h14v2h3v18h-3v2H5v-2H2V3h3z" />
+          <path class="face-fill" d="M6 3h12v2h2v14h-2v2H6v-2H4V5h2z" />
+          <template v-if="gameStatus === 'win'">
+            <path class="face-feature" d="M5 8h6v4H5zM13 8h6v4h-6zM11 9h2v2h-2zM7 15h2v2h6v-2h2v3H7z" />
+          </template>
+          <template v-else-if="gameStatus === 'gameover'">
+            <path class="face-feature" d="M6 8h2v2h2v2H8v-2H6zM14 10h2V8h2v2h-2v2h-2zM7 17v-2h2v-1h6v1h2v2h-2v-1H9v1z" />
+          </template>
+          <template v-else>
+            <path class="face-feature" d="M7 8h2v3H7zM15 8h2v3h-2zM7 15h2v2h6v-2h2v3H7z" />
+          </template>
+        </svg>
+      </span>
       <span class="reset-label">重新开始</span>
     </button>
   </div>
@@ -55,22 +74,26 @@ const formatTime = (timeTenths: number): string => {
   return `${seconds}.${timeTenths % 10}`;
 };
 
+const formatScore = (score: number): string => {
+  const [whole, fraction] = score.toFixed(1).split('.');
+  return `${whole.padStart(5, '0')}${fraction === '0' ? '' : `.${fraction}`}`;
+};
+
 defineEmits<{
   'reset': [];
 }>();
 
-const getResetButtonEmoji = (): string => {
+const getResetButtonMood = (): 'ready' | 'win' | 'gameover' => {
   switch (props.gameStatus) {
     case 'ready':
-      return '🙂';
     case 'playing':
-      return '🙂';
+      return 'ready';
     case 'win':
-      return '😎';
+      return 'win';
     case 'gameover':
-      return '😵';
+      return 'gameover';
     default:
-      return '🙂';
+      return 'ready';
   }
 };
 

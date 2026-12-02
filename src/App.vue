@@ -1,8 +1,12 @@
 <template>
   <main class="game-container" aria-label="扫雷游戏">
     <header class="game-header">
-      <p class="game-eyebrow">像素终端 · 经典模式</p>
-      <h1>扫雷游戏</h1>
+      <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <div class="brand-copy">
+        <p class="game-eyebrow">PIXEL ARCADE <span>//</span> MISSION 01</p>
+        <h1>扫雷游戏<span class="title-cursor">_</span></h1>
+        <p class="game-subtitle">扫描未知区域 · 标记隐藏地雷</p>
+      </div>
       <button
         class="audio-toggle"
         :class="{ 'is-muted': !soundEnabled }"
@@ -12,7 +16,17 @@
         :title="soundEnabled ? '声音已开启，首次操作后播放' : '开启背景音和音效'"
         @click="toggleAudio"
       >
-        <span aria-hidden="true">{{ soundEnabled ? '♫' : '×' }}</span>
+        <svg
+          class="audio-icon"
+          :class="{ 'is-muted': !soundEnabled }"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          shape-rendering="crispEdges"
+        >
+          <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" />
+          <path v-if="soundEnabled" d="M15 8v2h2v4h-2v2h-2v-2h2v-4h-2V8zm4-3h2v2h-2v2h2v6h-2v2h-2v-2h2V9h-2V7h2z" fill="currentColor" />
+          <path v-else d="m16 9 2 2 2-2 1 1-2 2 2 2-1 1-2-2-2 2-1-1 2-2-2-2z" fill="currentColor" />
+        </svg>
       </button>
     </header>
     <div class="game-toolbar">
@@ -30,21 +44,25 @@
         @reset="resetGame"
       />
     </div>
-    <div class="board-viewport">
-      <GameBoard
-        :board="board"
-        :gameStatus="gameStatus"
-        @cell-click="handleCellClick"
-        @cell-right-click="handleCellRightClick"
-      />
-    </div>
-    <p class="game-hint">左键翻开 <span>·</span> 右键插旗 <span>·</span> 点击表情重新开始</p>
+    <section class="board-section" aria-label="雷区">
+      <div class="board-section-heading"><span>FIELD / 3D VIEW</span><span class="board-live">● LIVE SIGNAL</span></div>
+      <div class="board-viewport">
+        <ThreeGameBoard
+          :board="board"
+          :gameStatus="gameStatus"
+          @cell-click="handleCellClick"
+          @cell-right-click="handleCellRightClick"
+        />
+      </div>
+      <div class="board-section-footer"><span>◢ 01</span><span>MINESWEEPER SYSTEM</span><span>02 ◣</span></div>
+    </section>
+    <p class="game-hint"><span>操作指南</span> 左键翻开 <b>+</b> 右键插旗 <b>+</b> 点击表情重新开始</p>
   </main>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, onMounted } from 'vue';
-import GameBoard from './components/GameBoard.vue';
+import ThreeGameBoard from './components/ThreeGameBoard.vue';
 import GameControls from './components/GameControls.vue';
 import DifficultySelector from './components/DifficultySelector.vue';
 import { generateBoard } from './utils/boardGenerator';
@@ -90,7 +108,10 @@ const isScoreRecord = (value: unknown): value is ScoreRecord => {
   if (typeof value !== 'object' || value === null) return false;
 
   const record = value as Record<string, unknown>;
-  return Number.isSafeInteger(record.score)
+  return typeof record.score === 'number'
+    && Number.isFinite(record.score)
+    && record.score >= 0
+    && Number.isSafeInteger(record.score * 2)
     && typeof record.time === 'number'
     && Number.isFinite(record.time)
     && record.time >= 0
@@ -187,8 +208,9 @@ const saveCompletedScore = (won: boolean) => {
   const config = difficultyConfig[difficulty.value];
   const safeCellCount = config.rows * config.cols - config.mines;
   const elapsedSeconds = elapsedTenths.value / 10;
+  const timePenalty = elapsedTenths.value / 2;
   const score = won
-    ? Math.max(0, safeCellCount * 10 - Math.floor(elapsedSeconds) * 5)
+    ? Math.max(0, safeCellCount * 10 - timePenalty)
     : 0;
   const record: ScoreRecord = {
     score,
@@ -214,12 +236,45 @@ const handleDifficultyChange = (newDifficulty: Difficulty) => {
   initGame();
 };
 
+const isGameFinished = () => gameStatus.value === 'gameover' || gameStatus.value === 'win';
+
 // 处理单元格点击
 const handleCellClick = (row: number, col: number) => {
-  if (gameStatus.value === 'gameover' || gameStatus.value === 'win') return;
+  if (isGameFinished()) return;
 
   const cell = board.value[row][col];
-  if (cell.revealed || cell.flagged) return;
+
+  // 数字格周围旗子数量匹配时，翻开其余未揭示的邻格。
+  if (cell.revealed) {
+    if (cell.nearbyMines === 0) return;
+
+    const neighbors = getNeighbors(row, col);
+    const flaggedCount = neighbors.reduce(
+      (count, [neighborRow, neighborCol]) =>
+        count + Number(board.value[neighborRow][neighborCol].flagged),
+      0
+    );
+    if (flaggedCount !== cell.nearbyMines) return;
+
+    const hiddenNeighbors = neighbors.filter(([neighborRow, neighborCol]) => {
+      const neighbor = board.value[neighborRow][neighborCol];
+      return !neighbor.revealed && !neighbor.flagged;
+    });
+    if (hiddenNeighbors.length === 0) return;
+
+    activateAudio();
+    playRevealSound();
+
+    for (const [neighborRow, neighborCol] of hiddenNeighbors) {
+      if (isGameFinished()) break;
+      revealCell(neighborRow, neighborCol);
+    }
+
+    if (!isGameFinished()) checkGameStatus();
+    return;
+  }
+
+  if (cell.flagged) return;
 
   activateAudio();
   if (!cell.isMine) playRevealSound();
