@@ -25,6 +25,7 @@ defineEmits<{
   'change': [difficulty: Difficulty];
 }>();
 
+// 按钮值使用领域类型，展示标签只负责界面文案。
 const difficultyLevels = [
   { value: 'easy' as Difficulty, label: '初级' },
   { value: 'medium' as Difficulty, label: '中级' },

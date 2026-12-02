@@ -1,3 +1,4 @@
+// 使用 Web Audio 合成音乐和音效，不依赖外部音频文件。
 let audioContext: AudioContext | null = null;
 let masterGain: GainNode | null = null;
 let compressor: DynamicsCompressorNode | null = null;
@@ -6,6 +7,7 @@ let musicInterval: number | null = null;
 let resumePending = false;
 let musicStep = 0;
 
+// 轻量循环旋律和低音线组成像素风背景音乐。
 const melody = [
   523.25, 0, 392, 466.16, 0, 622.25, 587.33, 0,
   466.16, 392, 0, 349.23, 392, 466.16, 0, 523.25
@@ -14,6 +16,7 @@ const bassLine = [130.81, 146.83, 174.61, 130.81];
 const MUSIC_BEAT_MS = 420;
 const MASTER_VOLUME = 1.35;
 
+// 首次需要播放时再创建音频节点，兼容浏览器自动播放限制。
 const getAudioContext = (): AudioContext | null => {
   if (typeof window === 'undefined' || !window.AudioContext) return null;
 
@@ -34,6 +37,7 @@ const getAudioContext = (): AudioContext | null => {
   return audioContext;
 };
 
+// 共用振荡器和音量包络生成短促电子音。
 const playTone = (
   frequency: number,
   duration: number,
@@ -62,6 +66,7 @@ const playTone = (
   oscillator.stop(startAt + duration + 0.02);
 };
 
+// 按节拍播放旋律，并定期叠加低音。
 const playMusicStep = (): void => {
   if (!audioEnabled) return;
 
@@ -76,6 +81,7 @@ const playMusicStep = (): void => {
   musicStep++;
 };
 
+// 防止重复创建背景音乐定时器。
 const startMusic = (): void => {
   if (!audioEnabled || musicInterval !== null) return;
 
@@ -84,6 +90,7 @@ const startMusic = (): void => {
   musicInterval = window.setInterval(playMusicStep, MUSIC_BEAT_MS);
 };
 
+// 终局或卸载时停止循环，但保留可复用的音频上下文。
 export const stopBackgroundMusic = (): void => {
   if (musicInterval !== null) {
     window.clearInterval(musicInterval);
@@ -91,6 +98,7 @@ export const stopBackgroundMusic = (): void => {
   }
 };
 
+// 开启时恢复音频上下文并启动循环，关闭时停止音乐并静音。
 export const setAudioEnabled = (enabled: boolean): void => {
   if (!enabled) {
     audioEnabled = false;
@@ -126,10 +134,12 @@ export const setAudioEnabled = (enabled: boolean): void => {
 };
 
 export const playRevealSound = (): void => {
+  // 翻格用两段短音形成清脆的确认反馈。
   playTone(880, 0.07, 0.4, 'square');
   playTone(1174.66, 0.08, 0.28, 'triangle', 0.045);
 };
 
+// 插旗与取消旗标使用不同音高，便于区分操作结果。
 export const playFlagSound = (flagged: boolean): void => {
   if (flagged) {
     playTone(740, 0.07, 0.36, 'square');
@@ -140,6 +150,7 @@ export const playFlagSound = (flagged: boolean): void => {
 };
 
 export const playVictorySound = (): void => {
+  // 逐级上扬的音阶提示胜利。
   [523.25, 659.25, 783.99, 1046.5].forEach((frequency, index) => {
     playTone(frequency, 0.22, 0.32, 'triangle', index * 0.11);
   });
@@ -158,6 +169,7 @@ export const playExplosionSound = (): void => {
   const noiseBuffer = context.createBuffer(1, noiseLength, context.sampleRate);
   const noiseData = noiseBuffer.getChannelData(0);
 
+  // 噪声负责爆裂质感，低频振荡器补足冲击感。
   for (let index = 0; index < noiseLength; index++) {
     const decay = 1 - index / noiseLength;
     noiseData[index] = (Math.random() * 2 - 1) * decay;

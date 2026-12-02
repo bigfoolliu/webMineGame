@@ -1,4 +1,5 @@
 <template>
+  <!-- WebGL 正常时显示 3D 棋盘；初始化失败时回退到 DOM 棋盘。 -->
   <div class="three-game-board">
     <div
       v-show="webglReady"
@@ -32,6 +33,7 @@ import * as THREE from 'three';
 import GameBoard from './GameBoard.vue';
 import type { Cell as CellType, GameStatus } from '../types';
 
+// 组件接收领域状态，并将格子操作事件交回对局层处理。
 const props = defineProps<{
   board: CellType[][];
   gameStatus: GameStatus;
@@ -43,12 +45,14 @@ const emit = defineEmits<{
   'cell-right-click': [row: number, col: number];
 }>();
 
+// 视口尺寸决定画布大小；悬停状态只用于高亮对应格子。
 const canvasElement = ref<HTMLCanvasElement | null>(null);
 const webglReady = ref(false);
 const viewportWidth = ref(1024);
 const boardViewportSize = ref({ width: 0, height: 0 });
 const hoveredInstance = ref<number | null>(null);
 
+// 按窗口和棋盘容器的可用空间限制格子尺寸，保证整盘可见。
 const rowCount = computed(() => props.board.length || 9);
 const columnCount = computed(() => props.board[0]?.length || 9);
 const cellPixelSize = computed(() => {
@@ -70,6 +74,7 @@ const cellPixelSize = computed(() => {
 const canvasWidth = computed(() => columnCount.value * cellPixelSize.value + 58);
 const canvasHeight = computed(() => rowCount.value * cellPixelSize.value + 74);
 
+// 以下尺寸都以 Three.js 世界单位表示。
 const CELL_SPACING = 1.04;
 const TILE_SIZE = 0.94;
 const TILE_HEIGHT = 0.56;
@@ -81,6 +86,7 @@ const numberColors: Record<number, string> = {
   5: '#b96a34', 6: '#168b95', 7: '#454f78', 8: '#596473'
 };
 
+// 用 5×7 点阵描述数字，后续转换成有厚度的几何体。
 const numberGlyphs: Record<number, string[]> = {
   1: ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
   2: ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
@@ -92,6 +98,7 @@ const numberGlyphs: Record<number, string[]> = {
   8: ['01110', '10001', '10001', '01110', '10001', '10001', '01110']
 };
 
+// 几何体和材质在重建棋盘时复用，减少 WebGL 分配和绘制开销。
 let renderer: THREE.WebGLRenderer | null = null;
 let scene: THREE.Scene | null = null;
 let camera: THREE.OrthographicCamera | null = null;
@@ -138,6 +145,7 @@ let reducedMotion = false;
 let resizeListener: (() => void) | null = null;
 let viewportObserver: ResizeObserver | null = null;
 
+// 读取棋盘容器内边距，得到画布真正可用的尺寸。
 const updateBoardViewportSize = () => {
   const viewport = canvasElement.value?.closest('.board-viewport');
   if (!(viewport instanceof HTMLElement)) return;
@@ -147,6 +155,8 @@ const updateBoardViewportSize = () => {
     height: viewport.clientHeight - parseFloat(styles.paddingTop) - parseFloat(styles.paddingBottom) - 4
   };
 };
+
+// 复用矩阵、颜色和射线对象，减少交互时的临时分配。
 let colorScratch = new THREE.Color();
 let transformScratch = new THREE.Object3D();
 let capScratch = new THREE.Object3D();
@@ -155,6 +165,7 @@ const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
 const getCellPosition = (index: number): [number, number] => {
+  // 将一维实例索引转换为居中排列的棋盘坐标。
   const cols = columnCount.value;
   const row = Math.floor(index / cols);
   const col = index % cols;
@@ -163,6 +174,7 @@ const getCellPosition = (index: number): [number, number] => {
   return [x, z];
 };
 
+// 结算时突出踩中的雷，其他未标记地雷的格子显示为空。
 const getCellColor = (cell: CellType, row: number, col: number): THREE.Color => {
   if (cell.isMine && cell.revealed) {
     const isTriggered = props.triggeredMine?.row === row && props.triggeredMine?.col === col;
@@ -173,6 +185,7 @@ const getCellColor = (cell: CellType, row: number, col: number): THREE.Color => 
   return new THREE.Color('#4b94aa');
 };
 
+// 按用途缓存数字和旗帜材质。
 const getSymbolMaterial = (key: string, color: string, alwaysVisible = false) => {
   const cached = symbolMaterials.get(key);
   if (cached) return cached;
@@ -205,6 +218,7 @@ const getMineMaterial = (key: string, color: string, glowing = false) => {
   return material;
 };
 
+// 用共享方块几何拼出像素化旗帜。
 const addBlock = (
   group: THREE.Group,
   material: THREE.MeshStandardMaterial,
@@ -220,6 +234,7 @@ const addBlock = (
   group.add(block);
 };
 
+// 根据像素字形构建挤出的数字几何，并按数字缓存。
 const getNumberGeometry = (number: number) => {
   const cached = numberGeometries.get(number);
   if (cached) return cached;
@@ -254,6 +269,7 @@ const getNumberGeometry = (number: number) => {
   return geometry;
 };
 
+// 组合正面和侧面材质，突出数字的像素立体厚度。
 const createNumber = (number: number, x: number, z: number) => {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
@@ -270,6 +286,7 @@ const createNumber = (number: number, x: number, z: number) => {
   return group;
 };
 
+// 地雷由低多边形主体、尖刺、金属环和发光引信组成。
 const createMine = (x: number, z: number) => {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
@@ -313,6 +330,7 @@ const createMine = (x: number, z: number) => {
   return group;
 };
 
+// 用方块组合旗杆、旗面和阴影，保持像素风格。
 const createFlag = (x: number, z: number) => {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
@@ -327,6 +345,7 @@ const createFlag = (x: number, z: number) => {
   return group;
 };
 
+// 海面爆炸使用一个扩散圆环和数个像素水花。
 const createSplash = () => {
   const splash = new THREE.Group();
   const ring = new THREE.Mesh(splashRingGeometry!, splashMaterial!);
@@ -343,6 +362,7 @@ const createSplash = () => {
 };
 
 const disposeDynamicBoard = () => {
+  // 难度或棋盘状态变化时先释放旧棋盘的临时几何体。
   if (!boardRoot) return;
 
   scene?.remove(boardRoot);
@@ -356,6 +376,7 @@ const disposeDynamicBoard = () => {
   hoveredInstance.value = null;
 };
 
+// 棋盘边框使用独立细长方块，便于随难度调整尺寸。
 const addRail = (root: THREE.Group, width: number, depth: number, x: number, z: number) => {
   const geometry = new THREE.BoxGeometry(width, 0.035, depth);
   const rail = new THREE.Mesh(geometry, railMaterial!);
@@ -367,6 +388,7 @@ const addRail = (root: THREE.Group, width: number, depth: number, x: number, z: 
 };
 
 const getSeaExit = (x: number, z: number, width: number, depth: number): [number, number] => {
+  // 选离地雷最近的棋盘边缘，作为坠入海面的方向。
   const exits: Array<{ distance: number; x: number; z: number }> = [
     { distance: x + width / 2, x: -width / 2 - 0.95, z },
     { distance: width / 2 - x, x: width / 2 + 0.95, z },
@@ -378,6 +400,7 @@ const getSeaExit = (x: number, z: number, width: number, depth: number): [number
 };
 
 const updateTileInstance = (index: number, highlighted = false) => {
+  // 一个实例网格承载全部格子，翻开/悬停时只更新对应变换和颜色。
   if (!tileMesh || !transformScratch || !colorScratch) return;
 
   const cols = columnCount.value;
@@ -429,6 +452,7 @@ const updateTileInstance = (index: number, highlighted = false) => {
 };
 
 const resizeRenderer = () => {
+  // 正交相机按棋盘投影范围适配画布，避免难度变化后裁切。
   if (!renderer || !camera) return;
 
   const width = canvasWidth.value;
@@ -471,6 +495,7 @@ const resizeRenderer = () => {
 };
 
 const rebuildBoard = () => {
+  // 棋盘状态变化时重建牌面装饰和实例网格。
   if (!scene || !renderer || !tileGeometry || props.board.length === 0) return;
 
   disposeDynamicBoard();
@@ -526,6 +551,7 @@ const rebuildBoard = () => {
   }
 
   const count = rows * cols;
+  // 大量重复格子使用实例网格，数字、旗帜和地雷单独建模。
   const mesh = new THREE.InstancedMesh(tileGeometry, tileMaterials, count);
   const caps = new THREE.InstancedMesh(capGeometry!, capMaterial!, count);
   const glints = new THREE.InstancedMesh(glintGeometry!, glintMaterial!, count);
@@ -593,6 +619,7 @@ const rebuildBoard = () => {
 };
 
 const getIntersectedIndex = (event: PointerEvent | MouseEvent): number | null => {
+  // 将指针位置转换为 Three.js 射线，命中后返回格子索引。
   if (!renderer || !camera || !tileMesh || !canvasElement.value) return null;
 
   const bounds = canvasElement.value.getBoundingClientRect();
@@ -606,6 +633,7 @@ const getIntersectedIndex = (event: PointerEvent | MouseEvent): number | null =>
   return hit?.instanceId ?? null;
 };
 
+// 清除悬停高亮并恢复默认鼠标指针。
 const clearHover = () => {
   if (hoveredInstance.value !== null) {
     updateTileInstance(hoveredInstance.value, false);
@@ -615,6 +643,7 @@ const clearHover = () => {
   }
 };
 
+// 射线命中格子时更新高亮，并在终局后禁用悬停效果。
 const handlePointerMove = (event: PointerEvent) => {
   if (props.gameStatus === 'gameover' || props.gameStatus === 'win') {
     clearHover();
@@ -631,6 +660,7 @@ const handlePointerMove = (event: PointerEvent) => {
   if (renderer && scene && camera) renderer.render(scene, camera);
 };
 
+// 只响应左键；右键由 contextmenu 单独转换为插旗事件。
 const handlePointerDown = (event: PointerEvent) => {
   if (event.button !== 0 || props.gameStatus === 'gameover' || props.gameStatus === 'win') return;
   const index = getIntersectedIndex(event);
@@ -641,6 +671,7 @@ const handlePointerDown = (event: PointerEvent) => {
 };
 
 const handleContextMenu = (event: MouseEvent) => {
+  // 阻止浏览器菜单并把右键转换成插旗操作。
   if (props.gameStatus === 'gameover' || props.gameStatus === 'win') return;
   const index = getIntersectedIndex(event);
   if (index === null) return;
@@ -649,10 +680,12 @@ const handleContextMenu = (event: MouseEvent) => {
   emit('cell-right-click', Math.floor(index / cols), index % cols);
 };
 
+// WebGL 回退到 DOM 棋盘时仍通过同一事件接口操作对局。
 const emitCellClick = (row: number, col: number) => emit('cell-click', row, col);
 const emitCellRightClick = (row: number, col: number) => emit('cell-right-click', row, col);
 
 const updateSinkingMines = (now: number) => {
+  // 地雷分批滑出棋盘，抵达海面后播放短暂水花并清理动画。
   sinkingMines = sinkingMines.filter((effect) => {
     const elapsed = now - effect.startedAt - effect.delay;
     if (elapsed < 0) return true;
@@ -692,6 +725,7 @@ const updateSinkingMines = (now: number) => {
 };
 
 const startAnimation = () => {
+  // 持续渲染轻微漂浮，并在失败后推进地雷入海动画。
   if (!renderer || !scene || !camera) return;
   const elapsed = new THREE.Clock();
 
@@ -713,6 +747,7 @@ const startAnimation = () => {
 };
 
 const initializeScene = () => {
+  // 初始化渲染器、灯光和共享几何；失败时由模板切换到平面棋盘。
   if (!canvasElement.value) return;
 
   try {
@@ -830,19 +865,23 @@ const initializeScene = () => {
     webglReady.value = true;
     startAnimation();
   } catch {
+    // WebGL 初始化失败时保留可玩的 DOM 棋盘。
     if (renderer) renderer.dispose();
     renderer = null;
     webglReady.value = false;
   }
 };
 
+// 深度监听单格状态，确保翻开、插旗后同步 3D 画面。
 watch(() => props.board, rebuildBoard, { deep: true, flush: 'post' });
+// 画布尺寸或容器尺寸变化时同步调整相机和格子尺寸。
 watch([canvasWidth, canvasHeight], () => {
   resizeRenderer();
   rebuildBoard();
 });
 
 onMounted(() => {
+  // 同时监听窗口和棋盘容器尺寸，兼容布局变化与难度切换。
   viewportWidth.value = window.innerWidth;
   reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   resizeListener = () => {
@@ -860,6 +899,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  // 释放动画帧、观察器和 WebGL 资源，避免组件卸载后残留。
   if (resizeListener) window.removeEventListener('resize', resizeListener);
   viewportObserver?.disconnect();
   if (animationFrame) window.cancelAnimationFrame(animationFrame);

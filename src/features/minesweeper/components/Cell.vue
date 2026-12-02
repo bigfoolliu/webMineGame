@@ -5,7 +5,7 @@
 </template>
 
 <script setup lang="ts">
-// Cell 组件作为容器，主要内容在父组件中渲染
+// 仅提供单元格布局容器，具体格子由棋盘组件负责渲染。
 </script>
 
 <style scoped>

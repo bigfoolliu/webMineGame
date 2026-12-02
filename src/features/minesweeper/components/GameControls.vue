@@ -69,12 +69,14 @@ const props = defineProps<{
   gameStatus: GameStatus;
 }>();
 
+// 计时单位为 0.1 秒，固定宽度显示便于对齐。
 const formatTime = (timeTenths: number): string => {
   const seconds = Math.floor(timeTenths / 10).toString().padStart(3, '0');
   return `${seconds}.${timeTenths % 10}`;
 };
 
 const formatScore = (score: number): string => {
+  // 补足整数位，并省略无意义的小数零。
   const [whole, fraction] = score.toFixed(1).split('.');
   return `${whole.padStart(5, '0')}${fraction === '0' ? '' : `.${fraction}`}`;
 };
@@ -83,6 +85,7 @@ defineEmits<{
   'reset': [];
 }>();
 
+// 表情随对局状态变化，给重开按钮提供即时反馈。
 const getResetButtonMood = (): 'ready' | 'win' | 'gameover' => {
   switch (props.gameStatus) {
     case 'ready':
@@ -98,6 +101,7 @@ const getResetButtonMood = (): 'ready' | 'win' | 'gameover' => {
 };
 
 const getResetButtonTitle = (): string => {
+  // 按当前状态提供按钮的无障碍名称和提示文案。
   switch (props.gameStatus) {
     case 'ready':
       return '开始游戏';
@@ -112,7 +116,3 @@ const getResetButtonTitle = (): string => {
   }
 };
 </script>
-
-<style scoped>
-/* 组件特定样式 */
-</style>

@@ -1,3 +1,4 @@
+/* 主题变量、页面底色和整体外框。 */
 :root {
   font-family:"Trebuchet MS","PingFang SC","Microsoft YaHei",sans-serif;
   color:#f6f2e9;
@@ -22,7 +23,7 @@ body {
   min-width:320px;
   min-height:100vh;
   margin:0;
-  background:radial-gradient(circle at 12% 12%,#24486b88 0,transparent 29rem),radial-gradient(circle at 90% 83%,#813f6880 0,transparent 28rem),linear-gradient(#090f20dd,#121326db),url('./assets/minesweeper-night.png') center/cover fixed
+  background:radial-gradient(circle at 12% 12%,#24486b88 0,transparent 29rem),radial-gradient(circle at 90% 83%,#813f6880 0,transparent 28rem),linear-gradient(#090f20dd,#121326db),url('../features/minesweeper/assets/minesweeper-night.png') center/cover fixed
 }
 
 body::before {
@@ -87,6 +88,7 @@ button {
   border-bottom:4px solid var(--orange)
 }
 
+/* 品牌标题与声音开关。 */
 .game-header {
   display:flex;
   flex:0 0 auto;
@@ -236,6 +238,7 @@ h1 {
   height:19px
 }
 
+/* 难度、计分面板和重开按钮。 */
 .game-toolbar {
   display:flex;
   flex:0 0 auto;
@@ -334,6 +337,7 @@ h1 {
   gap:9px
 }
 
+/* 三个状态卡共用立体面板样式。 */
 .counter-display {
   --indicator-color:var(--cyan);
   --panel-side:#0b2138;
@@ -477,6 +481,7 @@ h1 {
   font-size:13px
 }
 
+/* 棋盘外框、海面背景与鱼群动画。 */
 .board-section {
   position:relative;
   display:flex;
@@ -557,7 +562,7 @@ h1 {
   inset:-20px;
   z-index:0;
   background:
-    url('./assets/ocean-ripples.svg') 0 0/640px 400px repeat,
+    url('../features/minesweeper/assets/ocean-ripples.svg') 0 0/640px 400px repeat,
     radial-gradient(ellipse 36% 10% at 28% 28%,#b7f7f52b,transparent 85%),
     radial-gradient(ellipse 30% 8% at 74% 64%,#b7f7f524,transparent 85%);
   content:"";
@@ -572,7 +577,7 @@ h1 {
   left:-6%;
   z-index:0;
   height:100px;
-  background:url('./assets/ocean-foam.svg') 0 0/640px 100px repeat-x;
+  background:url('../features/minesweeper/assets/ocean-foam.svg') 0 0/640px 100px repeat-x;
   content:"";
   pointer-events:none;
   animation:foam-drift 10s ease-in-out infinite alternate
@@ -609,19 +614,19 @@ h1 {
 }
 
 .fish-reef {
-  background-image:url('./assets/pixel-fish.svg')
+  background-image:url('../features/minesweeper/assets/pixel-fish.svg')
 }
 
 .fish-gold {
-  background-image:url('./assets/pixel-fish-gold.svg')
+  background-image:url('../features/minesweeper/assets/pixel-fish-gold.svg')
 }
 
 .fish-striped {
-  background-image:url('./assets/pixel-fish-striped.svg')
+  background-image:url('../features/minesweeper/assets/pixel-fish-striped.svg')
 }
 
 .fish-puffer {
-  background-image:url('./assets/pixel-fish-puffer.svg')
+  background-image:url('../features/minesweeper/assets/pixel-fish-puffer.svg')
 }
 
 .swim-right {
@@ -730,6 +735,7 @@ h1 {
   height:21px
 }
 
+/* 棋盘下方的操作提示。 */
 .game-hint {
   flex:0 0 auto;
   margin:12px 0 0;
@@ -749,6 +755,7 @@ h1 {
   color:var(--pink)
 }
 
+/* 小屏下收紧间距和控件尺寸。 */
 @media(max-width:680px) {
   #app {
     padding:9px
@@ -865,6 +872,7 @@ h1 {
   }
 }
 
+/* 尊重系统的减少动态效果设置。 */
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after {
     scroll-behavior:auto!important;

@@ -1,4 +1,5 @@
 <template>
+  <!-- WebGL 不可用时使用此 DOM 棋盘作为可交互的降级视图。 -->
   <div
     class="game-board"
     :style="{
@@ -60,6 +61,7 @@ const emit = defineEmits<{
   'cell-right-click': [row: number, col: number];
 }>();
 
+// 将格子事件交给对局层处理，展示组件不直接修改棋盘状态。
 const handleCellClick = (row: number, col: number) => {
   emit('cell-click', row, col);
 };
@@ -69,6 +71,7 @@ const handleCellRightClick = (row: number, col: number) => {
 };
 
 const getNumberColor = (number: number): string => {
+  // 数字颜色沿用经典扫雷配色，未知值使用深色兜底。
   const colors = {
     1: '#205ac7',
     2: '#1d7046',
@@ -82,7 +85,3 @@ const getNumberColor = (number: number): string => {
   return colors[number as keyof typeof colors] || '#000000';
 };
 </script>
-
-<style scoped>
-/* 组件特定样式 */
-</style>

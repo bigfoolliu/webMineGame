@@ -1,14 +1,8 @@
 import type { Cell } from '../types';
 
-/**
- * 生成游戏棋盘
- * @param rows 行数
- * @param cols 列数
- * @param mineCount 地雷数量
- * @returns 生成的棋盘
- */
+/** 生成棋盘、随机布雷并填充邻雷计数。 */
 export const generateBoard = (rows: number, cols: number, mineCount: number): Cell[][] => {
-  // 初始化棋盘
+  // 每格独立初始化，避免共享单元格对象。
   const board: Cell[][] = Array(rows).fill(null).map(() => 
     Array(cols).fill(null).map(() => ({
       isMine: false,
@@ -18,20 +12,14 @@ export const generateBoard = (rows: number, cols: number, mineCount: number): Ce
     }))
   );
 
-  // 随机放置地雷
   placeMines(board, mineCount);
 
-  // 计算每个单元格周围的地雷数量
   calculateNearbyMines(board);
 
   return board;
 };
 
-/**
- * 随机放置地雷
- * @param board 棋盘
- * @param mineCount 地雷数量
- */
+/** 随机选取尚未布雷的格子，直到达到目标数量。 */
 const placeMines = (board: Cell[][], mineCount: number): void => {
   const rows = board.length;
   const cols = board[0].length;
@@ -48,10 +36,7 @@ const placeMines = (board: Cell[][], mineCount: number): void => {
   }
 };
 
-/**
- * 计算每个单元格周围的地雷数量
- * @param board 棋盘
- */
+/** 为每个安全格填入相邻地雷数。 */
 const calculateNearbyMines = (board: Cell[][]): void => {
   const rows = board.length;
   const cols = board[0].length;
@@ -65,19 +50,13 @@ const calculateNearbyMines = (board: Cell[][]): void => {
   }
 };
 
-/**
- * 计算指定单元格周围的地雷数量
- * @param board 棋盘
- * @param row 行索引
- * @param col 列索引
- * @returns 周围的地雷数量
- */
+/** 统计单个格子周围的地雷数。 */
 const countNearbyMines = (board: Cell[][], row: number, col: number): number => {
   const rows = board.length;
   const cols = board[0].length;
   let count = 0;
 
-  // 检查周围的8个单元格
+  // 遍历相邻区域并跳过单元格自身。
   for (let r = Math.max(0, row - 1); r <= Math.min(rows - 1, row + 1); r++) {
     for (let c = Math.max(0, col - 1); c <= Math.min(cols - 1, col + 1); c++) {
       if (r !== row || c !== col) {
