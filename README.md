@@ -30,6 +30,10 @@ npm run dev
 | `npm run build` | 执行 Vue 类型检查并构建项目 |
 | `npm run preview` | 本地预览构建结果 |
 
+## 阿里云部署
+
+部署到与 `homePage` 相同的阿里云轻量应用服务器，并通过 `/minesweeper/` 访问时，参阅[部署指南](docs/deployment/aliyun-lightweight.md)。
+
 ## 项目架构
 
 ```mermaid
