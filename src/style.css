@@ -202,14 +202,16 @@ h1 {
   border:2px solid var(--cyan);
   border-radius:0;
   color:var(--cyan);
-  background:#10263d;
-  box-shadow:4px 4px 0 #091121;
+  background:linear-gradient(180deg,#31516a 0%,#183d55 48%,#10263d 100%);
+  --button-side:#0b3447;
   cursor:pointer
 }
 
 .audio-toggle.is-muted {
   color:var(--muted);
-  border-color:#54708b
+  border-color:#54708b;
+  background:linear-gradient(180deg,#34445c,#1a2941);
+  --button-side:#142036
 }
 
 .audio-icon {
@@ -245,11 +247,11 @@ h1 {
 .difficulty-selector button {
   min-width:100px;
   padding:9px 19px;
-  border:2px solid #5c738c;
+  border:2px solid #7894ad;
   border-radius:0;
   color:#e8eef0;
-  background:#25334f;
-  box-shadow:3px 3px 0 #0b1428;
+  background:linear-gradient(180deg,#415b78 0%,#2d4260 48%,#22314d 100%);
+  --button-side:#182741;
   font-size:14px;
   font-weight:800;
   letter-spacing:.14em;
@@ -259,18 +261,39 @@ h1 {
 .difficulty-selector button.active {
   border-color:var(--orange);
   color:#231b2b;
-  background:var(--orange);
-  box-shadow:3px 3px 0 #7d4260
+  background:linear-gradient(180deg,#ffe1a9 0%,#ffbd75 50%,#dc8f55 100%);
+  --button-side:#8a4e53;
+  transform:translateY(3px);
+  box-shadow:inset 0 2px 0 #fff3cb,inset 0 -3px 0 #9d5f45,0 2px 0 var(--button-side),0 5px 8px #050b1d70
+}
+
+.difficulty-selector button,.audio-toggle,.reset-button {
+  position:relative;
+  box-shadow:inset 0 3px 0 #ffffff55,inset 0 -4px 0 #07142d44,0 6px 0 var(--button-side),0 10px 0 #07122299,0 14px 18px #02081799;
+  transition:transform .14s ease,box-shadow .14s ease,filter .14s ease
+}
+
+.difficulty-selector button::before,.audio-toggle::before,.reset-button::before {
+  position:absolute;
+  top:4px;
+  right:6px;
+  left:6px;
+  height:2px;
+  background:#ffffff5c;
+  content:"";
+  pointer-events:none
 }
 
 .difficulty-selector button:hover:not(.active),.audio-toggle:hover,.reset-button:hover {
-  filter:brightness(1.17);
-  transform:translateY(-2px)
+  filter:brightness(1.12);
+  transform:translateY(-3px);
+  box-shadow:inset 0 3px 0 #ffffff70,inset 0 -4px 0 #07142d44,0 9px 0 var(--button-side),0 13px 0 #07122299,0 18px 22px #020817aa
 }
 
 .difficulty-selector button:active,.audio-toggle:active,.reset-button:active {
-  transform:translate(2px,2px);
-  box-shadow:1px 1px 0 #091121
+  filter:brightness(.97);
+  transform:translateY(6px);
+  box-shadow:inset 0 2px 5px #07142d55,inset 0 -2px 0 #07142d44,0 1px 0 var(--button-side),0 3px 7px #02081788
 }
 
 .difficulty-selector button:focus-visible,.audio-toggle:focus-visible,.reset-button:focus-visible {
@@ -282,7 +305,7 @@ h1 {
   display:flex;
   flex-direction:column;
   align-items:center;
-  gap:11px
+  gap:16px
 }
 
 .scoreboard-grid {
@@ -293,17 +316,19 @@ h1 {
 }
 
 .counter-display {
+  --indicator-color:var(--cyan);
+  --panel-side:#0b2138;
   position:relative;
   display:flex;
   min-width:0;
-  min-height:92px;
+  min-height:96px;
   flex-direction:column;
   justify-content:center;
   align-items:center;
-  padding:8px 10px;
-  border:1px solid #577f91;
-  background:linear-gradient(155deg,#1d3450,#101c34);
-  box-shadow:inset 0 3px 0 #ffffff12,3px 3px 0 #0c152a
+  padding:7px 10px;
+  border:2px solid #6b91a0;
+  background:linear-gradient(155deg,#38536c 0%,#1d3450 30%,#101c34 100%);
+  box-shadow:inset 0 3px 0 #ffffff30,inset 0 -6px 0 #06142688,0 6px 0 var(--panel-side),0 10px 0 #071222aa,0 14px 18px #02081788
 }
 
 .counter-display::before {
@@ -313,16 +338,33 @@ h1 {
   width:5px;
   height:5px;
   content:"";
-  background:var(--cyan)
+  background:var(--indicator-color);
+  box-shadow:0 0 7px var(--indicator-color)
+}
+
+.counter-display::after {
+  position:absolute;
+  right:11px;
+  bottom:5px;
+  left:11px;
+  height:2px;
+  background:linear-gradient(90deg,transparent,var(--indicator-color),transparent);
+  content:"";
+  opacity:.45;
+  pointer-events:none
 }
 
 .score-display {
+  --indicator-color:var(--orange);
+  --panel-side:#2b1d35;
   border-color:#d49677;
-  background:linear-gradient(155deg,#493753,#251e3e)
+  background:linear-gradient(155deg,#654b63 0%,#493753 30%,#251e3e 100%)
 }
 
-.score-display::before {
-  background:var(--orange)
+.counter-display:nth-child(2) {
+  --indicator-color:var(--pink);
+  --panel-side:#182038;
+  border-color:#a97488
 }
 
 .counter-label {
@@ -332,11 +374,19 @@ h1 {
 }
 
 .mine-counter,.timer,.score-counter {
+  display:block;
+  width:min(100%,208px);
   margin-top:4px;
+  padding:3px 5px;
+  border:1px solid #658394;
   color:var(--cyan);
-  font:800 clamp(22px,3vw,34px)/1 var(--digital);
+  background:linear-gradient(180deg,#081629,#10243a);
+  box-shadow:inset 0 3px 5px #020917aa,inset 0 0 0 2px #244058,0 2px 0 #ffffff20;
+  font:800 clamp(18px,2.8vw,32px)/1 var(--digital);
   letter-spacing:.05em;
   font-variant-numeric:tabular-nums;
+  text-align:center;
+  white-space:nowrap;
   text-shadow:0 0 14px #75e6db55
 }
 
@@ -371,8 +421,8 @@ h1 {
   border:2px solid var(--orange);
   border-radius:0;
   color:#251d2e;
-  background:var(--orange);
-  box-shadow:4px 4px 0 #884c5b;
+  background:linear-gradient(180deg,#ffe0a2 0%,#ffb56b 52%,#dc8759 100%);
+  --button-side:#864955;
   font-weight:900;
   letter-spacing:.12em;
   cursor:pointer
@@ -476,17 +526,113 @@ h1 {
   justify-content:safe center;
   overflow:auto;
   padding:16px;
-  background:radial-gradient(ellipse at center,#345a6a80 0,#1c344480 33%,transparent 65%),linear-gradient(#79dccb0c 1px,transparent 1px),linear-gradient(90deg,#79dccb0c 1px,transparent 1px),#101b33;
-  background-size:auto,24px 24px,24px 24px,auto;
+  background:
+    radial-gradient(ellipse at 40% 0%,#78d4d25c,transparent 55%),
+    radial-gradient(ellipse at 80% 75%,#286e8255,transparent 50%),
+    linear-gradient(180deg,#1a6177 0%,#15506d 43%,#0b304d 100%);
   scrollbar-color:#578a99 #122037
 }
 
 .board-viewport::before {
   position:absolute;
-  inset:12px;
-  border:1px dashed #65c8c23d;
+  inset:-20px;
+  z-index:0;
+  background:
+    url('./assets/ocean-ripples.svg') 0 0/640px 400px repeat,
+    radial-gradient(ellipse 36% 10% at 28% 28%,#b7f7f52b,transparent 85%),
+    radial-gradient(ellipse 30% 8% at 74% 64%,#b7f7f524,transparent 85%);
   content:"";
+  pointer-events:none;
+  animation:sea-shimmer 12s ease-in-out infinite alternate
+}
+
+.board-viewport::after {
+  position:absolute;
+  right:-6%;
+  bottom:4%;
+  left:-6%;
+  z-index:0;
+  height:100px;
+  background:url('./assets/ocean-foam.svg') 0 0/640px 100px repeat-x;
+  content:"";
+  pointer-events:none;
+  animation:foam-drift 10s ease-in-out infinite alternate
+}
+
+.board-viewport > * {
+  position:relative;
+  z-index:1
+}
+
+.board-viewport > .ocean-fish-layer {
+  position:absolute;
+  inset:0;
+  overflow:hidden;
   pointer-events:none
+}
+
+.board-viewport > .three-game-board {
+  z-index:2
+}
+
+.ocean-fish {
+  position:absolute;
+  top:var(--fish-top);
+  left:-60px;
+  display:block;
+  width:var(--fish-width);
+  aspect-ratio:48 / 28;
+  background-position:center;
+  background-size:contain;
+  background-repeat:no-repeat;
+  opacity:var(--fish-opacity);
+  filter:drop-shadow(0 2px 2px #05253955)
+}
+
+.fish-reef {
+  background-image:url('./assets/pixel-fish.svg')
+}
+
+.fish-gold {
+  background-image:url('./assets/pixel-fish-gold.svg')
+}
+
+.fish-striped {
+  background-image:url('./assets/pixel-fish-striped.svg')
+}
+
+.fish-puffer {
+  background-image:url('./assets/pixel-fish-puffer.svg')
+}
+
+.swim-right {
+  animation:fish-swim-right var(--fish-duration) linear var(--fish-delay) infinite
+}
+
+.swim-left {
+  animation:fish-swim-left var(--fish-duration) linear var(--fish-delay) infinite
+}
+
+@keyframes fish-swim-right {
+  0% { left:-60px; transform:translateY(0) }
+  50% { transform:translateY(-7px) }
+  100% { left:calc(100% + 60px); transform:translateY(0) }
+}
+
+@keyframes fish-swim-left {
+  0% { left:calc(100% + 60px); transform:scaleX(-1) translateY(0) }
+  50% { transform:scaleX(-1) translateY(6px) }
+  100% { left:-60px; transform:scaleX(-1) translateY(0) }
+}
+
+@keyframes sea-shimmer {
+  from { transform:translate(-12px,3px) scale(1.015); opacity:.57 }
+  to { transform:translate(12px,-5px) scale(1.025); opacity:.85 }
+}
+
+@keyframes foam-drift {
+  from { transform:translate(-20px,4px); opacity:.45 }
+  to { transform:translate(20px,-4px); opacity:.72 }
 }
 
 .game-board {
@@ -605,6 +751,12 @@ h1 {
     min-height:78px;
     padding:6px 3px
   }
+  .counter-display::after {
+    display:none
+  }
+  .game-controls {
+    gap:12px
+  }
   .counter-label {
     font-size:10px
   }
@@ -619,6 +771,9 @@ h1 {
   }
   .board-viewport {
     padding:10px
+  }
+  .ocean-fish {
+    width:min(var(--fish-width),38px)
   }
   .board-section-heading,.board-section-footer {
     padding:6px 10px;
@@ -642,13 +797,16 @@ h1 {
   .mine-counter,.timer,.score-counter {
     font-size:20px
   }
+  .score-counter {
+    font-size:16px
+  }
   .game-hint span {
     display:none
   }
 }
 
 @media(hover:none) {
-  .difficulty-selector button:hover:not(.active),.audio-toggle:hover,.reset-button:hover {
+  .difficulty-selector button:hover:not(.active):not(:active),.audio-toggle:hover:not(:active),.reset-button:hover:not(:active) {
     filter:none;
     transform:none
   }
@@ -659,5 +817,10 @@ h1 {
     scroll-behavior:auto!important;
     animation-duration:.01ms!important;
     transition-duration:.01ms!important
+  }
+  .ocean-fish {
+    animation:none!important;
+    left:var(--fish-still-left);
+    transform:scaleX(var(--fish-flip))
   }
 }

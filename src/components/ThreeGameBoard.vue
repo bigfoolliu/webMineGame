@@ -50,8 +50,11 @@ const hoveredInstance = ref<number | null>(null);
 const rowCount = computed(() => props.board.length || 9);
 const columnCount = computed(() => props.board[0]?.length || 9);
 const cellPixelSize = computed(() => {
-  if (viewportWidth.value <= 680) return viewportWidth.value <= 380 ? 26 : 30;
-  return columnCount.value <= 9 ? 42 : columnCount.value <= 16 ? 34 : 28;
+  const columns = columnCount.value;
+  if (viewportWidth.value <= 380) return columns <= 9 ? 32 : columns <= 16 ? 30 : 28;
+  if (viewportWidth.value <= 680) return columns <= 9 ? 36 : columns <= 16 ? 32 : 30;
+  if (viewportWidth.value < 900) return columns <= 9 ? 48 : columns <= 16 ? 40 : 34;
+  return columns <= 9 ? 58 : columns <= 16 ? 46 : 34;
 });
 const canvasWidth = computed(() => columnCount.value * cellPixelSize.value + 58);
 const canvasHeight = computed(() => rowCount.value * cellPixelSize.value + 74);
@@ -63,14 +66,19 @@ const PLATFORM_HEIGHT = 0.72;
 const PLATFORM_TOP = -0.05;
 
 const numberColors: Record<number, string> = {
-  1: '#205ac7',
-  2: '#1d7046',
-  3: '#c23848',
-  4: '#3d3f91',
-  5: '#873e36',
-  6: '#0d6b6e',
-  7: '#233148',
-  8: '#66717d'
+  1: '#3479d8', 2: '#258a61', 3: '#d65565', 4: '#8064c8',
+  5: '#b96a34', 6: '#168b95', 7: '#454f78', 8: '#596473'
+};
+
+const numberGlyphs: Record<number, string[]> = {
+  1: ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+  2: ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
+  3: ['11110', '00001', '00001', '01110', '00001', '00001', '11110'],
+  4: ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+  5: ['11111', '10000', '10000', '11110', '00001', '00001', '11110'],
+  6: ['01111', '10000', '10000', '11110', '10001', '10001', '01110'],
+  7: ['11111', '00001', '00010', '00100', '00100', '00100', '00100'],
+  8: ['01110', '10001', '10001', '01110', '10001', '10001', '01110']
 };
 
 let renderer: THREE.WebGLRenderer | null = null;
@@ -79,15 +87,26 @@ let camera: THREE.OrthographicCamera | null = null;
 let boardRoot: THREE.Group | null = null;
 let tileMesh: THREE.InstancedMesh | null = null;
 let capMesh: THREE.InstancedMesh | null = null;
+let glintMesh: THREE.InstancedMesh | null = null;
 let tileGeometry: THREE.BoxGeometry | null = null;
 let capGeometry: THREE.BoxGeometry | null = null;
+let glintGeometry: THREE.BoxGeometry | null = null;
 let tileMaterials: THREE.Material[] = [];
 let capMaterial: THREE.MeshStandardMaterial | null = null;
+let glintMaterial: THREE.MeshStandardMaterial | null = null;
 let platformMaterial: THREE.MeshStandardMaterial | null = null;
 let pedestalMaterial: THREE.MeshStandardMaterial | null = null;
 let railMaterial: THREE.MeshStandardMaterial | null = null;
+let markerMaterial: THREE.MeshStandardMaterial | null = null;
 let dynamicGeometries: THREE.BufferGeometry[] = [];
-let symbolMaterials = new Map<string, THREE.SpriteMaterial>();
+let symbolGeometry: THREE.BoxGeometry | null = null;
+let mineBodyGeometry: THREE.IcosahedronGeometry | null = null;
+let mineSpikeGeometry: THREE.ConeGeometry | null = null;
+let mineBandGeometry: THREE.TorusGeometry | null = null;
+let mineFuseGeometry: THREE.CylinderGeometry | null = null;
+let mineLedGeometry: THREE.SphereGeometry | null = null;
+let symbolMaterials = new Map<string, THREE.MeshStandardMaterial>();
+let numberGeometries = new Map<number, THREE.ExtrudeGeometry>();
 let directionalLight: THREE.DirectionalLight | null = null;
 let animationFrame = 0;
 let reducedMotion = false;
@@ -95,6 +114,7 @@ let resizeListener: (() => void) | null = null;
 let colorScratch = new THREE.Color();
 let transformScratch = new THREE.Object3D();
 let capScratch = new THREE.Object3D();
+let glintScratch = new THREE.Object3D();
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
@@ -114,78 +134,158 @@ const getCellColor = (cell: CellType): THREE.Color => {
   return new THREE.Color('#4b94aa');
 };
 
-const createSymbolMaterial = (symbol: string): THREE.SpriteMaterial => {
-  const existingMaterial = symbolMaterials.get(symbol);
-  if (existingMaterial) return existingMaterial;
-
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const context = canvas.getContext('2d');
-  if (!context) throw new Error('Canvas 2D is unavailable');
-
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  context.imageSmoothingEnabled = false;
-
-  if (symbol === 'flag') {
-    context.fillStyle = '#e2f1ff';
-    context.fillRect(37, 20, 8, 88);
-    context.fillRect(25, 108, 46, 8);
-    context.fillStyle = '#ff7a75';
-    context.fillRect(45, 24, 48, 9);
-    context.fillRect(45, 33, 37, 9);
-    context.fillRect(45, 42, 26, 9);
-    context.fillStyle = '#ffd4a1';
-    context.fillRect(45, 24, 25, 5);
-  } else if (symbol === 'mine') {
-    context.fillStyle = '#18233e';
-    context.fillRect(55, 15, 18, 19);
-    context.fillRect(34, 34, 60, 12);
-    context.fillRect(22, 46, 84, 48);
-    context.fillRect(34, 94, 60, 12);
-    context.fillRect(55, 106, 18, 8);
-    context.fillRect(14, 59, 8, 22);
-    context.fillRect(106, 59, 8, 22);
-    context.fillStyle = '#f5c86f';
-    context.fillRect(42, 51, 49, 39);
-    context.fillStyle = '#fff4cd';
-    context.fillRect(42, 51, 17, 15);
-    context.fillRect(83, 76, 8, 14);
-  } else {
-    const number = Number(symbol);
-    context.font = '900 96px ui-monospace, SFMono-Regular, monospace';
-    context.textAlign = 'center';
-    context.textBaseline = 'middle';
-    context.lineJoin = 'round';
-    context.lineWidth = 8;
-    context.strokeStyle = 'rgba(255, 255, 255, 0.78)';
-    context.strokeText(symbol, 64, 65);
-    context.fillStyle = numberColors[number] ?? '#233148';
-    context.fillText(symbol, 64, 65);
-  }
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.magFilter = THREE.NearestFilter;
-  texture.minFilter = THREE.NearestFilter;
-  texture.generateMipmaps = false;
-
-  const material = new THREE.SpriteMaterial({
-    map: texture,
-    transparent: true,
-    depthWrite: false,
-    toneMapped: false
+const getSymbolMaterial = (key: string, color: string, alwaysVisible = false) => {
+  const cached = symbolMaterials.get(key);
+  if (cached) return cached;
+  const material = new THREE.MeshStandardMaterial({
+    color,
+    roughness: 0.55,
+    metalness: 0.08,
+    flatShading: true,
+    depthTest: !alwaysVisible,
+    depthWrite: !alwaysVisible,
+    emissive: color,
+    emissiveIntensity: alwaysVisible ? 0.18 : 0.04
   });
-  symbolMaterials.set(symbol, material);
+  symbolMaterials.set(key, material);
   return material;
 };
 
-const createLabel = (symbol: string, x: number, y: number, z: number): THREE.Sprite => {
-  const sprite = new THREE.Sprite(createSymbolMaterial(symbol));
-  sprite.position.set(x, y, z);
-  sprite.scale.set(symbol === 'mine' ? 0.72 : 0.62, symbol === 'mine' ? 0.72 : 0.62, 1);
-  sprite.renderOrder = 2;
-  return sprite;
+const getMineMaterial = (key: string, color: string, glowing = false) => {
+  const cached = symbolMaterials.get(key);
+  if (cached) return cached;
+  const material = new THREE.MeshStandardMaterial({
+    color,
+    metalness: glowing ? 0.15 : 0.62,
+    roughness: glowing ? 0.28 : 0.42,
+    flatShading: true,
+    emissive: glowing ? color : '#000000',
+    emissiveIntensity: glowing ? 1.45 : 0
+  });
+  symbolMaterials.set(key, material);
+  return material;
+};
+
+const addBlock = (
+  group: THREE.Group,
+  material: THREE.MeshStandardMaterial,
+  x: number, y: number, z: number,
+  width: number, height: number, depth: number,
+  alwaysVisible = false
+) => {
+  const block = new THREE.Mesh(symbolGeometry!, material);
+  block.position.set(x, y, z);
+  block.scale.set(width, height, depth);
+  block.castShadow = !alwaysVisible;
+  block.renderOrder = alwaysVisible ? 3 : 0;
+  group.add(block);
+};
+
+const getNumberGeometry = (number: number) => {
+  const cached = numberGeometries.get(number);
+  if (cached) return cached;
+  const pixelSize = 0.075;
+  const pixelStep = 0.083;
+  const glyph = numberGlyphs[number];
+  const shapes: THREE.Shape[] = [];
+  glyph.forEach((row, rowIndex) => {
+    for (let colIndex = 0; colIndex < row.length; colIndex++) {
+      if (row[colIndex] !== '1') continue;
+      const x = (colIndex - 2) * pixelStep;
+      const y = (3 - rowIndex) * pixelStep;
+      const shape = new THREE.Shape();
+      shape.moveTo(x - pixelSize / 2, y - pixelSize / 2);
+      shape.lineTo(x + pixelSize / 2, y - pixelSize / 2);
+      shape.lineTo(x + pixelSize / 2, y + pixelSize / 2);
+      shape.lineTo(x - pixelSize / 2, y + pixelSize / 2);
+      shape.closePath();
+      shapes.push(shape);
+    }
+  });
+  const geometry = new THREE.ExtrudeGeometry(shapes, {
+    depth: 0.14,
+    bevelEnabled: true,
+    bevelThickness: 0.01,
+    bevelSize: 0.003,
+    bevelSegments: 1,
+    steps: 1,
+    curveSegments: 1
+  });
+  numberGeometries.set(number, geometry);
+  return geometry;
+};
+
+const createNumber = (number: number, x: number, z: number) => {
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  group.rotation.y = THREE.MathUtils.degToRad(10);
+  const tileTop = PLATFORM_TOP + TILE_HEIGHT * 0.52;
+  const face = getSymbolMaterial(`number-${number}`, numberColors[number], true);
+  const sideColor = `#${new THREE.Color(numberColors[number]).multiplyScalar(0.45).getHexString()}`;
+  const side = getSymbolMaterial(`number-${number}-side`, sideColor, true);
+  const digitMesh = new THREE.Mesh(getNumberGeometry(number), [face, side]);
+  digitMesh.position.set(0, tileTop + 0.3, 0);
+  // 前排数字最后绘制，保证关闭深度测试后仍有稳定的前后层次。
+  digitMesh.renderOrder = 3 + (x * 0.41 + z * 0.91) * 0.001;
+  group.add(digitMesh);
+  return group;
+};
+
+const createMine = (x: number, z: number) => {
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  const tileTop = PLATFORM_TOP + TILE_HEIGHT * 0.52;
+  const coreY = tileTop + 0.34;
+  const shell = getMineMaterial('mine-shell', '#3b4654');
+  const spikeMaterial = getMineMaterial('mine-spike', '#758492');
+  const trim = getMineMaterial('mine-trim', '#d1ac78');
+  const ledMaterial = getMineMaterial('mine-led', '#ff5267', true);
+
+  const body = new THREE.Mesh(mineBodyGeometry!, shell);
+  body.position.y = coreY;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  group.add(body);
+
+  const band = new THREE.Mesh(mineBandGeometry!, trim);
+  band.position.y = coreY;
+  band.rotation.x = Math.PI / 2;
+  group.add(band);
+
+  for (let index = 0; index < 8; index++) {
+    const angle = (index * Math.PI) / 4;
+    const direction = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
+    const spike = new THREE.Mesh(mineSpikeGeometry!, spikeMaterial);
+    spike.position.copy(direction.clone().multiplyScalar(0.35));
+    spike.position.y = coreY;
+    spike.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+    spike.castShadow = true;
+    group.add(spike);
+  }
+
+  const fuse = new THREE.Mesh(mineFuseGeometry!, trim);
+  fuse.position.y = coreY + 0.3;
+  fuse.castShadow = true;
+  group.add(fuse);
+
+  const led = new THREE.Mesh(mineLedGeometry!, ledMaterial);
+  led.position.set(0.12, coreY + 0.09, 0.26);
+  group.add(led);
+  return group;
+};
+
+const createFlag = (x: number, z: number) => {
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  group.rotation.y = THREE.MathUtils.degToRad(24);
+  const baseY = PLATFORM_TOP + TILE_HEIGHT + 0.08;
+  const pole = getSymbolMaterial('flag-pole', '#f9e7c1');
+  const cloth = getSymbolMaterial('flag-cloth', '#ff7e8d');
+  const shadow = getSymbolMaterial('flag-shadow', '#b84668');
+  addBlock(group, pole, -0.16, baseY + 0.29, 0, 0.075, 0.66, 0.075);
+  addBlock(group, cloth, 0.04, baseY + 0.47, 0, 0.38, 0.22, 0.09);
+  addBlock(group, shadow, 0.15, baseY + 0.32, 0, 0.17, 0.08, 0.09);
+  return group;
 };
 
 const disposeDynamicBoard = () => {
@@ -197,6 +297,7 @@ const disposeDynamicBoard = () => {
   boardRoot = null;
   tileMesh = null;
   capMesh = null;
+  glintMesh = null;
   hoveredInstance.value = null;
 };
 
@@ -221,7 +322,7 @@ const updateTileInstance = (index: number, highlighted = false) => {
 
   const [x, z] = getCellPosition(index);
   const isRaised = highlighted && !cell.revealed && !cell.flagged;
-  const verticalScale = cell.revealed ? 0.28 : 1;
+  const verticalScale = cell.revealed ? 0.52 : 1;
   const tileHeight = TILE_HEIGHT * verticalScale;
 
   transformScratch.position.set(
@@ -243,6 +344,15 @@ const updateTileInstance = (index: number, highlighted = false) => {
     capMesh.setColorAt(index, new THREE.Color(cell.flagged ? '#d09cb5' : isRaised ? '#c8fff2' : '#7cd1d0'));
     capMesh.instanceMatrix.needsUpdate = true;
     if (capMesh.instanceColor) capMesh.instanceColor.needsUpdate = true;
+  }
+
+  if (glintMesh) {
+    glintScratch.position.set(x - 0.19, PLATFORM_TOP + tileHeight + 0.09 + (isRaised ? 0.22 : 0), z - 0.2);
+    glintScratch.scale.setScalar(cell.revealed || cell.flagged ? 0.001 : 1);
+    glintScratch.rotation.set(0, 0, 0);
+    glintScratch.updateMatrix();
+    glintMesh.setMatrixAt(index, glintScratch.matrix);
+    glintMesh.instanceMatrix.needsUpdate = true;
   }
 
   colorScratch.copy(getCellColor(cell));
@@ -341,16 +451,27 @@ const rebuildBoard = () => {
     }
   }
 
+  const markerGeometry = new THREE.BoxGeometry(0.28, 0.07, 0.035);
+  dynamicGeometries.push(markerGeometry);
+  for (const x of [-boardWidth / 2 + 0.75, boardWidth / 2 - 0.75]) {
+    const marker = new THREE.Mesh(markerGeometry, markerMaterial!);
+    marker.position.set(x, -0.35, boardDepth / 2 + 0.47);
+    root.add(marker);
+  }
+
   const count = rows * cols;
   const mesh = new THREE.InstancedMesh(tileGeometry, tileMaterials, count);
   const caps = new THREE.InstancedMesh(capGeometry!, capMaterial!, count);
+  const glints = new THREE.InstancedMesh(glintGeometry!, glintMaterial!, count);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   caps.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  glints.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   caps.castShadow = true;
   tileMesh = mesh;
   capMesh = caps;
+  glintMesh = glints;
 
   for (let index = 0; index < count; index++) {
     updateTileInstance(index);
@@ -360,25 +481,22 @@ const rebuildBoard = () => {
 
     if (cell.isMine && cell.revealed) {
       const [x, z] = getCellPosition(index);
-      root.add(createLabel('mine', x, PLATFORM_TOP + TILE_HEIGHT * 0.28 + 0.05, z));
+      root.add(createMine(x, z));
     } else if (cell.flagged && !cell.revealed) {
       const [x, z] = getCellPosition(index);
-      root.add(createLabel('flag', x, PLATFORM_TOP + TILE_HEIGHT + 0.15, z));
+      root.add(createFlag(x, z));
     } else if (cell.revealed && cell.nearbyMines > 0) {
       const [x, z] = getCellPosition(index);
-      root.add(createLabel(
-        String(cell.nearbyMines),
-        x,
-        PLATFORM_TOP + TILE_HEIGHT * 0.28 + 0.05,
-        z
-      ));
+      root.add(createNumber(cell.nearbyMines, x, z));
     }
   }
 
   mesh.computeBoundingSphere();
   caps.computeBoundingSphere();
+  glints.computeBoundingSphere();
   root.add(mesh);
   root.add(caps);
+  root.add(glints);
   boardRoot = root;
   tileMesh = mesh;
   scene.add(root);
@@ -505,6 +623,13 @@ const initializeScene = () => {
 
     tileGeometry = new THREE.BoxGeometry(TILE_SIZE, TILE_HEIGHT, TILE_SIZE);
     capGeometry = new THREE.BoxGeometry(TILE_SIZE * 0.73, 0.08, TILE_SIZE * 0.73);
+    glintGeometry = new THREE.BoxGeometry(0.16, 0.018, 0.09);
+    symbolGeometry = new THREE.BoxGeometry(1, 1, 1);
+    mineBodyGeometry = new THREE.IcosahedronGeometry(0.28, 1);
+    mineSpikeGeometry = new THREE.ConeGeometry(0.075, 0.22, 6);
+    mineBandGeometry = new THREE.TorusGeometry(0.265, 0.018, 4, 16);
+    mineFuseGeometry = new THREE.CylinderGeometry(0.075, 0.095, 0.09, 8);
+    mineLedGeometry = new THREE.SphereGeometry(0.052, 8, 6);
     const topMaterial = new THREE.MeshStandardMaterial({
       color: '#ffffff',
       roughness: 0.55,
@@ -529,6 +654,12 @@ const initializeScene = () => {
       metalness: 0.06,
       flatShading: true
     });
+    glintMaterial = new THREE.MeshStandardMaterial({
+      color: '#c8fff1',
+      emissive: '#66cfc9',
+      emissiveIntensity: 0.35,
+      roughness: 0.45
+    });
 
     platformMaterial = new THREE.MeshStandardMaterial({
       color: '#293650',
@@ -548,6 +679,12 @@ const initializeScene = () => {
       emissiveIntensity: 1.2,
       roughness: 0.28,
       metalness: 0.56
+    });
+    markerMaterial = new THREE.MeshStandardMaterial({
+      color: '#9cfff0',
+      emissive: '#48d4cb',
+      emissiveIntensity: 0.8,
+      roughness: 0.35
     });
 
     resizeRenderer();
@@ -583,15 +720,23 @@ onBeforeUnmount(() => {
   disposeDynamicBoard();
   tileGeometry?.dispose();
   capGeometry?.dispose();
+  glintGeometry?.dispose();
+  symbolGeometry?.dispose();
+  mineBodyGeometry?.dispose();
+  mineSpikeGeometry?.dispose();
+  mineBandGeometry?.dispose();
+  mineFuseGeometry?.dispose();
+  mineLedGeometry?.dispose();
+  numberGeometries.forEach((geometry) => geometry.dispose());
+  numberGeometries.clear();
   tileMaterials.forEach((material) => material.dispose());
   capMaterial?.dispose();
+  glintMaterial?.dispose();
   platformMaterial?.dispose();
   pedestalMaterial?.dispose();
   railMaterial?.dispose();
-  symbolMaterials.forEach((material) => {
-    material.map?.dispose();
-    material.dispose();
-  });
+  markerMaterial?.dispose();
+  symbolMaterials.forEach((material) => material.dispose());
   symbolMaterials.clear();
   renderer?.dispose();
   renderer = null;
